@@ -58,6 +58,8 @@ jobs:
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 75
     env:
+      # Qt's Cocoa tray activation guard for macOS 27 (qtbase 65020b43cdd2).
+      ORBIS_MACOS_QT: '6.12.1'
       ORBIS_SIGNING_MODE: ${{ inputs.signing || 'developer-id' }}
       ORBIS_MACOS_TEAM_ID: ${{ vars.MACOS_TEAM_ID }}
     steps:
@@ -103,11 +105,11 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ${{ runner.workspace }}/Qt
-          key: qt-direct-macOS-${{ matrix.architecture }}-6.8.3-v1
+          key: qt-direct-macOS-${{ matrix.architecture }}-${{ env.ORBIS_MACOS_QT }}-v1
       - uses: jurplel/install-qt-action@v4
         if: steps.qt-cache.outputs.cache-hit != 'true'
         with:
-          version: '6.8.3'
+          version: ${{ env.ORBIS_MACOS_QT }}
           arch: clang_64
           archives: 'qtbase qtdeclarative qttools qtsvg qttranslations'
           cache: false
@@ -115,8 +117,8 @@ jobs:
         if: steps.qt-cache.outputs.cache-hit == 'true'
         run: |
           set -euo pipefail
-          # aqt installs Qt 6.8.3 under macos even when requested as clang_64.
-          qt_root="${{ runner.workspace }}/Qt/6.8.3/macos"
+          # aqt installs under macos even when requested as clang_64.
+          qt_root="${{ runner.workspace }}/Qt/$ORBIS_MACOS_QT/macos"
           test -x "$qt_root/bin/macdeployqt"
           echo "QT_ROOT_DIR=$qt_root" >> "$GITHUB_ENV"
           echo "$qt_root/bin" >> "$GITHUB_PATH"
@@ -177,7 +179,7 @@ jobs:
           if command -v sccache >/dev/null 2>&1; then
             launcher_args=(-DCMAKE_C_COMPILER_LAUNCHER=sccache -DCMAKE_CXX_COMPILER_LAUNCHER=sccache)
           fi
-          cmake -S packages/windows-host -B "$build" -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$QT_ROOT_DIR" -DCMAKE_OSX_ARCHITECTURES="${{ matrix.architecture }}" -DCMAKE_OSX_DEPLOYMENT_TARGET=12.0 "${launcher_args[@]}"
+          cmake -S packages/windows-host -B "$build" -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$QT_ROOT_DIR" -DCMAKE_OSX_ARCHITECTURES="${{ matrix.architecture }}" -DCMAKE_OSX_DEPLOYMENT_TARGET=14.4 "${launcher_args[@]}"
           record_time configure
           cmake --build "$build" --parallel
           record_time compile

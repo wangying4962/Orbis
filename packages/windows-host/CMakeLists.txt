@@ -2,7 +2,13 @@ cmake_minimum_required(VERSION 3.21)
 project(OrbisHost VERSION 0.1.34 LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
-find_package(Qt6 6.8 REQUIRED COMPONENTS Core Gui Widgets Quick QuickControls2 Network Concurrent)
+set(ORBIS_MIN_QT 6.8)
+if(APPLE)
+  # NSMenu tracking can deliver non-click events on macOS 27. Older Cocoa
+  # plugins read clickCount unconditionally (qtbase 65020b43cdd2).
+  set(ORBIS_MIN_QT 6.11.3)
+endif()
+find_package(Qt6 ${ORBIS_MIN_QT} REQUIRED COMPONENTS Core Gui Widgets Quick QuickControls2 Network Concurrent)
 qt_standard_project_setup(REQUIRES 6.8)
 set(ORBIS_DEFAULT_RELAY "wss://orbising.com/relay" CACHE STRING "Default registration and Relay server")
 option(ORBIS_QA_BUILD "Keep Host data and activation separate from the user installation" OFF)
@@ -303,6 +309,15 @@ if(BUILD_TESTING)
   qt_add_executable(tray-resource-menu-test src/tests/TrayResourceMenuTest.cpp)
   target_link_libraries(tray-resource-menu-test PRIVATE ${_standard_controller} Qt6::Test)
   add_test(NAME tray-resource-menu COMMAND tray-resource-menu-test -o -,txt)
+
+  if(APPLE)
+    add_executable(mac-tray-activation-test src/tests/MacTrayActivationTest.mm)
+    set_source_files_properties(src/tests/MacTrayActivationTest.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
+    target_link_libraries(mac-tray-activation-test PRIVATE Qt6::Widgets "-framework AppKit")
+    add_test(NAME mac-tray-activation COMMAND mac-tray-activation-test -platform cocoa)
+    set_tests_properties(mac-tray-activation PROPERTIES RESOURCE_LOCK gui_window
+      ENVIRONMENT "QT_MAC_DISABLE_FOREGROUND_APPLICATION_TRANSFORM=1")
+  endif()
 
   # Serialize windowed Quick tests so parallel CTest workers never contend for hover/focus.
   set_tests_properties(

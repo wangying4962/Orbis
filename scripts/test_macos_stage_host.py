@@ -17,6 +17,13 @@ class MacHostStageTests(unittest.TestCase):
             for file in ('LICENSE', 'packages/windows-host/README.md', 'packages/windows-host/THIRD-PARTY-NOTICES.md'):
                 (root / file).touch()
 
+            config = Path('Contents/Resources/qt.conf')
+            (root / 'build/Orbis Host.app' / config).write_text('QmlImports = /build/machine')
+            drivers = Path('Contents/PlugIns/sqldrivers')
+            (root / 'build/Orbis Host.app' / drivers).mkdir(parents=True)
+            for driver in ('libqsqlite', 'libqsqlpsql', 'libqsqlmimer', 'libqsqlodbc'):
+                (root / 'build/Orbis Host.app' / drivers / f'{driver}.dylib').touch()
+
             # Each child needs its peer's marker: a serial implementation must fail.
             def stub(name, body):
                 path = root / 'bin' / name
@@ -50,7 +57,11 @@ class MacHostStageTests(unittest.TestCase):
             self.assertIn('CTest diagnostics', result.stdout)
             self.assertTrue((root / 'joined').exists())
             if not package:
-                self.assertTrue((root / '.artifacts/host/OrbisHost.app/Contents/Resources/LICENSE').is_file())
+                app = root / '.artifacts/host/OrbisHost.app'
+                self.assertIn('QmlImports = Resources/qml', (app / config).read_text())
+                self.assertNotIn('/build/machine', (app / config).read_text())
+                self.assertEqual([p.name for p in (app / drivers).iterdir()], ['libqsqlite.dylib'])
+                self.assertTrue((app / 'Contents/Resources/LICENSE').is_file())
                 self.assertFalse((root / 'build/Orbis Host.app/Contents/Resources/LICENSE').exists())
 
     def test_success_waits_for_both(self):

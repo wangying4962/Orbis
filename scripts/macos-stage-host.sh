@@ -23,6 +23,17 @@ started=$SECONDS
 cp -R "$build/Orbis Host.app" "$app"
 "$QT_ROOT_DIR/bin/macdeployqt" "$app" -qmldir="$GITHUB_WORKSPACE/packages/windows-host/src/qml" -verbose=1
 resources="$app/Contents/Resources"
+# Qt 6.12 can leave a development qt.conf with an absolute build-tree import
+# path. Keep the deployed QML and platform plugins relative to Contents.
+cat > "$resources/qt.conf" <<'QTCONF'
+[Paths]
+Plugins = PlugIns
+Imports = Resources/qml
+QmlImports = Resources/qml
+QTCONF
+# The optional server drivers require client libraries outside the bundle.
+# Qt Quick only needs the self-contained SQLite driver.
+rm -f "$app/Contents/PlugIns/sqldrivers/"{libqsqlmimer,libqsqlodbc,libqsqlpsql}.dylib
 node scripts/package-host-runtime.mjs "$resources/runtime"
 chmod +x "$resources/runtime/node/node"
 cp LICENSE packages/windows-host/README.md packages/windows-host/THIRD-PARTY-NOTICES.md "$resources/"
